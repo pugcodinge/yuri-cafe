@@ -1035,7 +1035,7 @@ footer b { color: var(--text-2); }
 
   /* ---------- 3D 舞台：背景釉光＋主角陶杯（同一個 WebGL） ---------- */
   const M = isMobile ? 0.72 : 1;
-  const cupState = { x: 0, y: 0, scale: 1.25 * M, vis: 1, rotY: -0.5, morph: 2, glazeMix: 1, fired: 1, saucer: 1, fire: 0 };
+  const cupState = { x: 0, y: 0, scale: 1.25 * M, vis: 1, rotY: -0.5, morph: 2, glazeMix: 1, fired: 1, saucer: 1, fire: 0, wheel: 0 };
   let dragRot = 0, dragVel = 0;
   let glazeHex = '#8DB3A2', finishMatte = false;
   const scenes = [];
@@ -1077,9 +1077,56 @@ footer b { color: var(--text-2); }
   // 控制點用曲線串起來再取樣，表面才會滑順；拉坯之後加上一圈圈的拉坯紋
   function smoothProfile(m) {
     const pts = new THREE.SplineCurve(profileAt(m)).getPoints(120);
+    // 拉坯時手指拉出來的粗紋（濕泥時最明顯），燒好後剩下細細的紋路
     const rings = Math.max(0, Math.min(1, m - 1));
-    if (rings > 0) pts.forEach((p) => { if (p.x > 0.05 && p.y > 0.12) p.x += Math.sin(p.y * 95) * 0.0014 * rings; });
+    const throwing = Math.max(0, Math.min(1, m * 2 - 0.6)) * Math.max(0, Math.min(1, (1.8 - m) / 0.8));
+    if (rings > 0 || throwing > 0) pts.forEach((p) => {
+      if (p.x > 0.05 && p.y > 0.12) p.x += Math.sin(p.y * 95) * 0.0014 * rings + Math.sin(p.y * 38 + p.y * p.y * 6) * 0.007 * throwing;
+    });
     return pts;
+  }
+
+  // 一團土的表面：手揉的起伏和幾個拇指按壓的凹痕（成形後就慢慢消失）
+  const yrH3 = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
+  function vnoise(x, y, z) {
+    const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+    const u = (t) => t * t * (3 - 2 * t);
+    const fx = u(x - xi), fy = u(y - yi), fz = u(z - zi);
+    const L = (a, b, t) => a + (b - a) * t;
+    const c = (i, j, k) => yrH3(xi + i, yi + j, zi + k);
+    return L(L(L(c(0, 0, 0), c(1, 0, 0), fx), L(c(0, 1, 0), c(1, 1, 0), fx), fy), L(L(c(0, 0, 1), c(1, 0, 1), fx), L(c(0, 1, 1), c(1, 1, 1), fx), fy), fz);
+  }
+  const THUMBS = [[0.4, 0.55], [2.3, 0.4], [3.9, 0.62], [5.2, 0.3]];
+  function buildWall(m) {
+    const pts = smoothProfile(m), SEG = 96;
+    const geo = new THREE.LatheGeometry(pts, SEG);
+    const lump = Math.max(0, Math.min(1, 1 - m));
+    if (lump < 0.001) return geo;
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), r = Math.hypot(x, z);
+      if (r < 0.02) continue;
+      const a = Math.atan2(z, x);
+      let d = (vnoise(x * 2.6 + 5, y * 2.6, z * 2.6) - 0.5) * 0.09 + (vnoise(x * 7, y * 7, z * 7) - 0.5) * 0.025;
+      THUMBS.forEach(([ta, ty]) => {
+        let da = Math.abs(a - (ta - Math.PI)); da = Math.min(da, Math.PI * 2 - da);
+        d -= 0.08 * Math.exp(-((da * r) ** 2) / 0.022 - ((y - ty) ** 2) / 0.028);
+      });
+      // 越靠近頂端中心起伏越小，才不會在頂端戳出一個洞
+      d *= Math.min(1, r / 0.2);
+      const k = 1 + (d * lump) / r;
+      pos.setXYZ(i, x * k, y + d * lump * 0.25, z * k);
+    }
+    geo.computeVertexNormals();
+    // 車床模型頭尾那一圈是重疊的點，法線平均一下才不會看到接縫
+    const nrm = geo.attributes.normal, per = pts.length;
+    for (let j = 0; j < per; j++) {
+      const a = j, b = SEG * per + j;
+      const nx = nrm.getX(a) + nrm.getX(b), ny = nrm.getY(a) + nrm.getY(b), nz = nrm.getZ(a) + nrm.getZ(b);
+      const l = Math.hypot(nx, ny, nz) || 1;
+      nrm.setXYZ(a, nx / l, ny / l, nz / l); nrm.setXYZ(b, nx / l, ny / l, nz / l);
+    }
+    return geo;
   }
 
   /* ---------- AI 生成的模型（Tripo）和菜單照片（Canva） ---------- */
@@ -1099,7 +1146,7 @@ footer b { color: var(--text-2); }
       if (!A[key]) { res(); return; }
       loader.parse(b64ToBuffer(A[key]), '', (gltf) => { MODELS[key] = gltf.scene; res(); }, (err) => { console.error(err); res(); });
     });
-    return (hasMeshopt && MeshoptDecoder.ready ? MeshoptDecoder.ready : Promise.resolve()).then(() => Promise.all([one('shop')]));
+    return (hasMeshopt && MeshoptDecoder.ready ? MeshoptDecoder.ready : Promise.resolve()).then(() => Promise.all([one('shop'), one('wheel')]));
   }
   // 把模型移到原點、底部貼地，再縮放到指定高度或寬度
   function normalize(obj, opts) {
@@ -1303,7 +1350,7 @@ footer b { color: var(--text-2); }
     // 攝影棚的環境光，讓釉面有真的反光
     let envTex = null;
     if (THREE.RoomEnvironment) { const pm = new THREE.PMREMGenerator(r); envTex = pm.fromScene(new THREE.RoomEnvironment(), 0.04).texture; pm.dispose(); }
-    const CLAY = lin('#8E5E42'), RAW = lin('#D6D1C6');
+    const CLAY = lin('#7A4C33'), RAW = lin('#D6D1C6'), WET = lin('#5E3420');
     // 釉的材質：杯身（YR_MODE 0）有垂流、積釉和露胎；杯盤（1）只有圈足露胎；把手（2）全上釉
     // 共通：拉坯紋凹槽積釉、斑駁的厚薄、吃色的網狀冰裂紋、陶土顆粒和鐵點
     const glazeFx = { uFired: { value: 1 }, uBisque: { value: lin('#B98E6C') } };
@@ -1366,13 +1413,16 @@ footer b { color: var(--text-2); }
           float yrIron = smoothstep(0.84, 0.9, yrNoise(yrP * 60.0 + 3.0));
           yrClay *= 1.0 - 0.5 * yrIron;
           yrClay *= mix(0.82, 1.0, smoothstep(0.0, 0.16, yrP.y));
-          diffuseColor.rgb = mix(mix(diffuseColor.rgb, yrG, uFired), yrClay, yrBare);`)
+          diffuseColor.rgb = mix(mix(diffuseColor.rgb, yrG, uFired), yrClay, yrBare);
+          // 還沒燒的土（一團土、拉坯、上生釉）也有細細的土粒
+          diffuseColor.rgb *= mix(1.0, 0.9 + 0.2 * yrNoise(yrP * 28.0), 1.0 - uFired);`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
           roughnessFactor = mix(roughnessFactor * (0.75 + 0.5 * yrM), 0.92, yrBare);`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           {
             // 凹凸：陶土粗粗的顆粒、裂紋微微凹下去；最外層的亮光（clearcoat）仍然是光滑的
-            float yrH = yrBare * (yrNoise(yrP * 90.0) * 0.4 + yrNoise(yrP * 35.0) * 0.6) * 0.0014 - (yrL1 * 0.0008 + yrL2 * 0.0004) * uFired;
+            float yrH = yrBare * (yrNoise(yrP * 90.0) * 0.4 + yrNoise(yrP * 35.0) * 0.6) * 0.0014 - (yrL1 * 0.0008 + yrL2 * 0.0004) * uFired
+                      + (1.0 - uFired) * yrNoise(yrP * 55.0) * 0.0012;
             vec3 yrDx = dFdx(-vViewPosition), yrDy = dFdy(-vViewPosition);
             vec3 yrR1 = cross(yrDy, normal), yrR2 = cross(normal, yrDx);
             float yrDet = dot(yrDx, yrR1);
@@ -1412,7 +1462,7 @@ footer b { color: var(--text-2); }
     body.position.y = 0.09;
     spin.add(body);
     let lastMorph = 2;
-    const wall = new THREE.Mesh(new THREE.LatheGeometry(smoothProfile(2), 96), glazeMat);
+    const wall = new THREE.Mesh(buildWall(2), glazeMat);
     body.add(wall);
     // 咖啡：拿鐵的奶泡和一顆愛心拉花
     const latte = document.createElement('canvas');
@@ -1437,6 +1487,23 @@ footer b { color: var(--text-2); }
     const hc = new THREE.CatmullRomCurve3([[0.79, 0.93], [1.0, 0.96], [1.13, 0.83], [1.11, 0.6], [0.95, 0.48], [0.68, 0.44]].map(([x, y]) => new THREE.Vector3(x - 0.85, y - 0.7, 0)));
     handle.add(new THREE.Mesh(new THREE.TubeGeometry(hc, 64, 0.055, 14, false), handleMat));
     body.add(handle);
+
+    // 轆轤（Tripo 生成）：只在「從土到杯」出現，陶土就放在轉盤上
+    let wheel = null;
+    const wheelMats = [];
+    if (MODELS.wheel) {
+      wheel = normalize(MODELS.wheel, { maxSize: 2.4 });
+      const wb = new THREE.Box3().setFromObject(wheel);
+      wheel.userData.top = wb.max.y;
+      wheel.traverse((o) => {
+        if (!o.isMesh) return;
+        o.material = o.material.clone();
+        Object.assign(o.material, { envMap: envTex, envMapIntensity: 0.6, transparent: true });
+        wheelMats.push(o.material);
+      });
+      wheel.visible = false;
+      cup.add(wheel);
+    }
 
     const tmp = new THREE.Color(), glazeLin = new THREE.Color();
     scenes.push({
@@ -1470,7 +1537,7 @@ footer b { color: var(--text-2); }
         if (Math.abs(s.morph - lastMorph) > 0.002) {
           lastMorph = s.morph;
           wall.geometry.dispose();
-          wall.geometry = new THREE.LatheGeometry(smoothProfile(Math.max(0, Math.min(2, s.morph))), 96);
+          wall.geometry = buildWall(Math.max(0, Math.min(2, s.morph)));
         }
         const hk = clamp01((s.morph - 1.55) * 2.2);
         handle.scale.setScalar(Math.max(0.0001, hk));
@@ -1483,8 +1550,19 @@ footer b { color: var(--text-2); }
         const finalRough = finishMatte ? 0.7 : 0.16;
         glazeMat.roughness = 0.95 + (finalRough - 0.95) * s.fired;
         glazeMat.clearcoat = (finishMatte ? 0 : 0.85) * s.fired;
+        // 拉坯時的濕泥：顏色深一點、表面有一層水亮
+        const wet = clamp01(s.morph * 3) * clamp01((1.45 - s.morph) * 3) * (1 - s.glazeMix) * (1 - s.fired);
+        glazeMat.color.lerp(WET, wet * 0.7);
+        glazeMat.roughness += (0.3 - glazeMat.roughness) * wet;
+        glazeMat.clearcoat = Math.max(glazeMat.clearcoat, 0.55 * wet);
         glazeMat.emissiveIntensity = s.fire * 1.6;
         kiln.intensity = s.fire * 4;
+        if (wheel) {
+          wheel.visible = s.wheel > 0.01;
+          // 轉盤頂端對齊陶土底部，出現和離開時往下沉一點
+          wheel.position.y = 0.09 * spin.scale.y - wheel.userData.top - (1 - s.wheel) * 0.5;
+          wheelMats.forEach((m) => { m.opacity = s.wheel; m.depthWrite = s.wheel > 0.95; });
+        }
         // 上釉燒好之後才看得到露胎和垂流
         glazeFx.uFired.value = s.fired * clamp01((s.morph - 1.5) * 2);
         [saucerMat, handleMat].forEach((m) => {
@@ -2190,8 +2268,9 @@ footer b { color: var(--text-2); }
         }
       }
     })
-      .fromTo(cupState, { x: 0, y: 0, scale: M * 1.55, morph: 2, glazeMix: 1, fired: 1, saucer: 1 },
-        { x: CX, y: CY, scale: M * 1.3, morph: 0, glazeMix: 0, fired: 0, saucer: 0, duration: 0.16, ease: 'power2.inOut', immediateRender: false }, 0)
+      .fromTo(cupState, { x: 0, y: 0, scale: M * 1.55, morph: 2, glazeMix: 1, fired: 1, saucer: 1, wheel: 0 },
+        { x: CX, y: CY, scale: M * 1.3, morph: 0, glazeMix: 0, fired: 0, saucer: 0, wheel: 1, duration: 0.16, ease: 'power2.inOut', immediateRender: false }, 0)
+      .to(cupState, { wheel: 0, duration: 0.08, ease: 'power1.in' }, 0.72)
       .to(cupState, { rotY: '+=' + Math.PI * 1.2, duration: 0.2, ease: 'none' }, 0)
       .to(cupState, { morph: 1, rotY: '+=' + Math.PI * 2, duration: 0.24, ease: 'power1.inOut' }, 0.24)
       .to(cupState, { glazeMix: 1, rotY: '+=' + Math.PI * 0.8, duration: 0.2, ease: 'none' }, 0.5)

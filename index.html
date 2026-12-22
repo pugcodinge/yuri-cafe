@@ -213,6 +213,7 @@ main, footer { position: relative; z-index: 1; }
 .film-bar button svg { width: 15px; height: 15px; fill: #111; }
 .film-track { flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.2); position: relative; cursor: pointer; }
 .film-progress { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 2px; background: #fff; }
+.film-bar .film-sound.is-muted { width: auto; padding: 0 14px 0 11px; grid-auto-flow: column; gap: 6px; font-size: 13px; font-weight: 700; color: #111; }
 .film-time { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 13px; color: rgba(255,255,255,.75); min-width: 84px; text-align: right; }
 
 /* ---------- 7 訂位 ---------- */
@@ -594,6 +595,7 @@ footer b { color: var(--text-2); }
       <button type="button" id="filmToggle" aria-label="播放"><svg viewBox="0 0 24 24" id="filmToggleIcon"><path d="M6 4l14 8-14 8z"/></svg></button>
       <div class="film-track" id="filmTrack"><div class="film-progress" id="filmProgress"></div></div>
       <span class="film-time" id="filmTime">0:00 / 0:15</span>
+      <button type="button" id="filmSound" class="film-sound" hidden aria-label="開聲音"></button>
     </div>
   </section>
 
@@ -1755,9 +1757,26 @@ footer b { color: var(--text-2); }
     if (playing) { filmT = Math.min(filmT, DURATION - 0.1); fv.currentTime = filmT; fv.muted = true; fv.play().catch(() => {}); }
     updateFilmUI();
   };
-  fv.addEventListener('loadedmetadata', useFilmVideo);
+  // 聲音按鈕：自動播放一定是靜音，靜音時按鈕上寫「開聲音」
+  const SPEAKER = '<path d="M3 9h4l5-4v14l-5-4H3z"/>';
+  const WAVES = '<path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round"/>';
+  const CROSS = '<path d="M16 9l6 6M22 9l-6 6" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round"/>';
+  const soundBtn = $('#filmSound');
+  function updateSound() {
+    soundBtn.hidden = !useVideo;
+    const muted = fv.muted;
+    soundBtn.classList.toggle('is-muted', muted);
+    soundBtn.innerHTML = '<svg viewBox="0 0 24 24">' + SPEAKER + (muted ? CROSS : WAVES) + '</svg>' + (muted ? '<span>開聲音</span>' : '');
+    soundBtn.setAttribute('aria-label', muted ? '開聲音' : '關聲音');
+  }
+  soundBtn.addEventListener('click', () => {
+    fv.muted = !fv.muted;
+    if (!fv.muted && !playing) play();
+  });
+  fv.addEventListener('volumechange', updateSound);
+  fv.addEventListener('loadedmetadata', () => { useFilmVideo(); updateSound(); });
   // 影片可能在這段程式跑之前就載好了（有快取時），那就不會再收到通知，要自己檢查
-  if (fv.readyState >= 1) useFilmVideo();
+  if (fv.readyState >= 1) { useFilmVideo(); updateSound(); }
   function filmLoop(now) {
     if (!playing) return;
     if (useVideo) filmT = Math.min(DURATION, fv.currentTime);

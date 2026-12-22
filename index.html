@@ -292,12 +292,13 @@ main, footer { position: relative; z-index: 1; }
 /* ---------- 側邊進度條和章節選單 ---------- */
 .side-nav { position: fixed; z-index: 35; right: calc(10px + env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: row-reverse; align-items: center; gap: 10px; }
 .side-rail { border: 0; background: none; padding: 12px 10px; cursor: pointer; }
-.side-track { position: relative; display: block; width: 3px; height: min(46vh, 380px); border-radius: 3px; background: rgba(255, 255, 255, .22); transition: background .3s; }
-.side-rail:hover .side-track, .side-rail[aria-expanded="true"] .side-track { background: rgba(255, 255, 255, .36); }
-.side-track i { position: absolute; left: 0; top: 0; width: 100%; height: 0; border-radius: 3px; background: #fff; }
-.side-dot { position: absolute; left: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: rgba(255, 255, 255, .45); transition: transform .3s, background .3s, box-shadow .3s; }
-.side-dot.passed { background: #fff; }
-.side-dot.now { transform: scale(1.5); background: #fff; box-shadow: 0 0 0 4px rgba(255, 255, 255, .2); }
+.side-track { position: relative; display: block; width: 14px; height: min(46vh, 380px); border-radius: 999px; background: rgba(255, 255, 255, .2); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); transition: background .3s; }
+.side-rail:hover .side-track, .side-rail[aria-expanded="true"] .side-track { background: rgba(255, 255, 255, .3); }
+.side-track i { position: absolute; left: 0; top: 0; width: 100%; height: 0; min-height: 14px; border-radius: 999px; background: rgba(255, 255, 255, .85); }
+/* 每一段的位置：長條裡的小圓點；現在這段是一顆跟長條一樣寬的大圓點 */
+.side-dot { position: absolute; left: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 255, 255, .75); transition: transform .3s, background .3s, box-shadow .3s; }
+.side-dot.passed { background: rgba(20, 60, 160, .55); }
+.side-dot.now { transform: scale(2.33); background: #fff; box-shadow: 0 2px 10px rgba(4, 12, 38, .35), 0 0 0 1.5px rgba(20, 60, 160, .35); }
 .side-menu { display: grid; gap: 2px; padding: 10px; border-radius: 20px; min-width: 150px; }
 .side-menu a { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; color: var(--text); text-decoration: none; font-size: 14px; transition: background .2s; }
 .side-menu a b { font-family: var(--font-num); font-size: 11px; letter-spacing: .12em; color: var(--text-3); }
@@ -305,7 +306,7 @@ main, footer { position: relative; z-index: 1; }
 .side-menu a.now { background: rgba(255, 255, 255, .22); font-weight: 700; }
 @media (max-width: 640px) {
   .side-nav { right: calc(2px + env(safe-area-inset-right, 0px)); }
-  .side-track { height: 38vh; }
+  .side-track { height: 38vh; width: 12px; }
 }
 .book-pill {
   position: fixed; z-index: 35; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px));
@@ -2417,7 +2418,8 @@ footer b { color: var(--text-2); }
     }
     function measure() {
       tops = secs.map((s) => s.getBoundingClientRect().top + window.scrollY);
-      dots.forEach((d, i) => { d.style.top = (clamp01(tops[i] / maxScroll()) * 100) + '%'; });
+      // 圓點留在膠囊的兩個圓頭之內
+      dots.forEach((d, i) => { d.style.top = 'calc(7px + (100% - 14px) * ' + clamp01(tops[i] / maxScroll()).toFixed(4) + ')'; });
       update();
     }
     const setOpen = (open) => {

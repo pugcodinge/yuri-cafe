@@ -202,7 +202,7 @@ main, footer { position: relative; z-index: 1; }
 .film-sec { height: 100vh; position: relative; overflow: hidden; background: var(--bg); }
 .film-head { position: absolute; top: 8vh; left: 0; right: 0; text-align: center; display: grid; gap: 10px; justify-items: center; z-index: 2; padding-inline: 20px; }
 .film-frame { position: absolute; inset: 0; clip-path: inset(20% 14% 12% 14% round 28px); background: #000; }
-.film-frame canvas { width: 100%; height: 100%; display: block; object-fit: cover; }
+.film-frame canvas, .film-frame video { width: 100%; height: 100%; display: block; object-fit: cover; }
 .film-play { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.2); border: 0; }
 .film-play span { width: 92px; height: 92px; border-radius: 50%; background: rgba(255,255,255,.9); display: grid; place-items: center; transition: transform .25s; }
 .film-play:hover span { transform: scale(1.06); }
@@ -583,16 +583,17 @@ footer b { color: var(--text-2); }
   <section class="film-sec" id="film" data-preset="night">
     <div class="film-head">
       <div class="eyebrow">Film</div>
-      <h2 class="mid-title">16 秒認識釉日</h2>
+      <h2 class="mid-title">15 秒認識釉日</h2>
     </div>
     <div class="film-frame" id="filmFrame">
       <canvas id="filmCanvas" width="1280" height="720" aria-label="釉日咖啡宣傳短片"></canvas>
+      <video id="filmVideo" src="assets/film.mp4" playsinline preload="auto" hidden aria-label="釉日咖啡品牌短片"></video>
       <button class="film-play" id="filmPlay" type="button" aria-label="播放影片"><span><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></span></button>
     </div>
     <div class="film-bar" data-lg-css>
       <button type="button" id="filmToggle" aria-label="播放"><svg viewBox="0 0 24 24" id="filmToggleIcon"><path d="M6 4l14 8-14 8z"/></svg></button>
       <div class="film-track" id="filmTrack"><div class="film-progress" id="filmProgress"></div></div>
-      <span class="film-time" id="filmTime">0:00 / 0:16</span>
+      <span class="film-time" id="filmTime">0:00 / 0:15</span>
     </div>
   </section>
 
@@ -1648,7 +1649,8 @@ footer b { color: var(--text-2); }
 
   /* ---------- 影片（程式畫的動畫） ---------- */
   const fc = $('#filmCanvas'), fx = fc.getContext('2d');
-  const W = 1280, H = 720, DURATION = 16;
+  const W = 1280, H = 720;
+  let DURATION = 16;
   const DISPLAY = '"Noto Serif TC", "PMingLiU", serif';
   const ease = (x) => x < 0 ? 0 : x > 1 ? 1 : 1 - Math.pow(1 - x, 3);
   const mix = (a, b, t) => a + (b - a) * t;
@@ -1742,29 +1744,51 @@ footer b { color: var(--text-2); }
     $('#filmToggleIcon').innerHTML = playing ? PAUSE : (filmT >= DURATION ? REPLAY : PLAY);
     $('#filmToggle').setAttribute('aria-label', playing ? '暫停' : '播放');
   }
+  // 有真的影片檔（Canva AI 生成）就播影片；影片載不到才用上面的程式動畫
+  const fv = $('#filmVideo');
+  let useVideo = false;
+  fv.addEventListener('loadedmetadata', () => {
+    useVideo = true; DURATION = fv.duration;
+    fv.hidden = false; fc.hidden = true;
+    updateFilmUI();
+  });
   function filmLoop(now) {
     if (!playing) return;
-    const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
-    filmT = Math.min(DURATION, filmT + dt);
-    drawFilm(filmT); updateFilmUI();
-    if (filmT >= DURATION) {
-      playing = false;
+    if (useVideo) filmT = Math.min(DURATION, fv.currentTime);
+    else {
+      const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
+      filmT = Math.min(DURATION, filmT + dt);
+      drawFilm(filmT);
+    }
+    updateFilmUI();
+    if (useVideo ? fv.ended : filmT >= DURATION) {
+      playing = false; filmT = DURATION;
       const p = $('#filmPlay'); p.hidden = false; p.classList.add('replay'); p.querySelector('svg').innerHTML = REPLAY; p.setAttribute('aria-label', '重新播放');
       updateFilmUI(); giveStamp('film'); return;
     }
     requestAnimationFrame(filmLoop);
   }
-  function play() { if (filmT >= DURATION) filmT = 0; playing = true; $('#filmPlay').hidden = true; lastFrame = performance.now(); requestAnimationFrame(filmLoop); updateFilmUI(); }
-  function pause() { playing = false; updateFilmUI(); }
+  function play() {
+    if (filmT >= DURATION) filmT = 0;
+    playing = true; $('#filmPlay').hidden = true; lastFrame = performance.now();
+    if (useVideo) {
+      // 捲動自動播放時瀏覽器不准有聲音，就先靜音播；點按鈕播放才有聲音
+      fv.currentTime = filmT; fv.muted = false;
+      fv.play().catch(() => { fv.muted = true; fv.play().catch(() => {}); });
+    }
+    requestAnimationFrame(filmLoop); updateFilmUI();
+  }
+  function pause() { playing = false; if (useVideo) fv.pause(); updateFilmUI(); }
   $('#filmPlay').addEventListener('click', play);
   $('#filmToggle').addEventListener('click', () => (playing ? pause() : play()));
   $('#filmTrack').addEventListener('click', (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
     filmT = Math.max(0, Math.min(DURATION - 0.01, (e.clientX - rect.left) / rect.width * DURATION));
-    drawFilm(filmT); updateFilmUI();
+    if (useVideo) fv.currentTime = filmT; else drawFilm(filmT);
+    updateFilmUI();
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden && playing) pause(); });
-  const poster = () => { if (!playing && filmT === 0) drawFilm(13.2); };
+  const poster = () => { if (!playing && filmT === 0 && !useVideo) drawFilm(13.2); };
 
   /* ---------- 訂位 ---------- */
   const WEEK = '日一二三四五六';
@@ -2282,7 +2306,7 @@ footer b { color: var(--text-2); }
         },
         ignoreElements: (e) => {
           if (!e || !e.hasAttribute) return false;
-          if (['preloader', 'stage3d', 'confetti', 'toast', 'couponModal'].includes(e.id)) return true;
+          if (['preloader', 'stage3d', 'confetti', 'toast', 'couponModal', 'filmVideo'].includes(e.id)) return true;
           if (e.hasAttribute('data-lg') || e.hasAttribute('data-lg-btn')) return true;
           return opts.ignoreElements ? opts.ignoreElements(e) : false;
         }

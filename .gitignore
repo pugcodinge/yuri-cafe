@@ -1,0 +1,3 @@
+# 原始素材已經打包進 assets/assets.js，不用上傳
+assets/*.glb
+assets/*.jpg

@@ -154,7 +154,7 @@ main, footer { position: relative; z-index: 1; }
 .fact span { font-size: 13px; color: var(--text-3); }
 
 /* ---------- 4 菜單（橫向） ---------- */
-.menu { height: 100vh; position: relative; overflow: hidden; display: grid; align-content: center; gap: 44px; }
+.menu { height: 100vh; position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 100%); align-content: center; gap: 44px; }
 .menu-head { display: flex; justify-content: space-between; align-items: end; gap: 24px; flex-wrap: wrap; width: 100%; }
 .menu-track { display: flex; gap: 22px; width: max-content; padding-left: max(20px, calc((100vw - 1180px) / 2 + 20px)); padding-right: 10vw; will-change: transform; }
 .menu-card { width: clamp(280px, 30vw, 400px); border-radius: 28px; padding: 18px;
@@ -1506,6 +1506,7 @@ footer b { color: var(--text-2); }
     }
 
     const tmp = new THREE.Color(), glazeLin = new THREE.Color();
+    const menuEl = $('#menu');
     scenes.push({
       always: true,
       tick(time) {
@@ -1528,7 +1529,9 @@ footer b { color: var(--text-2); }
 
         const s = cupState;
         const sc = Math.max(0.0001, s.scale * s.vis);
-        cup.visible = s.vis > 0.01;
+        // 菜單在畫面中間時不顯示杯子（手機上杯子會壓到「今天的菜單」標題）
+        const mr = menuEl.getBoundingClientRect();
+        cup.visible = s.vis > 0.01 && !(mr.top < h * 0.5 && mr.bottom > h * 0.5);
         cup.scale.setScalar(sc);
         cup.position.set(s.x, s.y + 0.7 - 0.72 * sc, 0);
         cup.rotation.x = 0.12;

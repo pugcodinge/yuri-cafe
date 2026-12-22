@@ -335,6 +335,8 @@ main, footer { position: relative; z-index: 1; }
 .pain .big { font-family: var(--font-display); font-size: clamp(90px, 11vw, 170px); font-weight: 600; line-height: 1; color: var(--persimmon); }
 .pain .q { font-size: 17px; color: var(--text-2); }
 .pain .a { font-size: 17px; font-weight: 700; padding-top: 14px; background: linear-gradient(rgba(255,255,255,.14), rgba(255,255,255,.14)) top left / 40px 2px no-repeat; }
+.uvp { margin-top: 28px; max-width: 30em; font-family: var(--font-display); font-weight: 500; font-size: clamp(20px, 2.2vw, 28px); line-height: 1.6; background: rgba(255, 255, 255, .14); border-radius: 22px; padding: 22px 26px; }
+.uvp b { font-weight: 700; color: var(--gold); }
 .who { margin-top: 56px; font-size: clamp(20px, 2.2vw, 28px); color: var(--text-2); }
 .who b { color: var(--text); }
 .stats-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
@@ -430,8 +432,8 @@ footer b { color: var(--text-2); }
   .nav-inner nav { display: none; }
 }
 @media (max-width: 640px) {
-  .hero-words { flex-direction: column; justify-content: space-between; align-items: stretch; padding-block: 14vh 26vh; }
-  .hero-word.right { align-self: flex-end; }
+  /* 手機：釉、日兩個字放在上面一排，杯子在中間，才不會壓到 */
+  .hero-words { flex-direction: row; justify-content: space-between; align-items: flex-start; padding-block: 13vh 0; }
   .shop-stage { height: 360px; }
   .fields { grid-template-columns: minmax(0, 1fr); }
   .bcard { padding: 22px; }
@@ -444,6 +446,10 @@ footer b { color: var(--text-2); }
   .swatch { width: 30px; height: 30px; }
   .seg button { padding: 6px 10px; font-size: 13px; }
   .stampcard { width: 176px; padding: 10px; }
+  /* 手機：集章卡平常收成小膠囊，點一下才展開，免得蓋住內容 */
+  .stampcard:not(.open) { width: auto; padding: 9px 15px; border-radius: 999px; cursor: pointer; }
+  .stampcard:not(.open) .stamps { display: none; }
+  .stampcard-head { gap: 10px; }
   .book-pill { bottom: auto; top: calc(78px + env(safe-area-inset-top, 0px)); width: 280px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -726,7 +732,8 @@ footer b { color: var(--text-2); }
       <div class="pitch-block">
         <div class="eyebrow reveal">For shop owners</div>
         <h2 class="sec-title split">釉日是假的。<br>你剛剛滑過的，都是真的。</h2>
-        <p class="lead reveal" style="margin-top:20px">這是我們做的範例網站。訂位、3D、影片、後台，每個功能都做得出來，也真的能用。</p>
+        <p class="lead reveal" style="margin-top:20px">這是我們做的範例網站。訂位、3D、影片、後台，每個功能都做得出來，也真的能用。<br>我們想做的，是用小店付得起的價格，做出像大品牌官網那種互動感。</p>
+        <p class="uvp reveal">小店也付得起的官網＋訂位系統，3D 商品和影片直接放上網頁，<b>48 小時就能先點到試做版。</b></p>
       </div>
 
       <div class="pitch-block">
@@ -736,14 +743,14 @@ footer b { color: var(--text-2); }
           <div class="pain reveal"><span class="big">同</span><p class="q">套版平台每家都長一樣，放不了 3D 和影片。</p><p class="a">3D 和影片我們自己做，放上網頁能轉、能互動。</p></div>
           <div class="pain reveal"><span class="big">累</span><p class="q">講不清楚需求，做出來不像，一直來回改。</p><p class="a">48 小時先給你點得到的試做版，含 2 次免費修改。</p></div>
         </div>
-        <p class="who reveal">適合 <b>民宿、小旅館、餐廳、工作室、小型展演場地</b>，還有每天被 IG 私訊和 Google 表單煩到不行的你。</p>
+        <p class="who reveal">適合 <b>民宿、小旅館、餐廳、工作室、小型展演場地</b>，還有每天被 IG 私訊和 Google 表單煩到不行的你。<br>有自己商品的 <b>手作、文創品牌</b> 也很適合，把商品做成 3D 放上網頁，一眼就跟別人不一樣。</p>
       </div>
 
       <div class="pitch-block">
         <h2 class="mid-title split">你剛剛玩到的這些，<br>你的店也可以有。</h2>
         <div class="feat-grid">
           <div class="feat reveal"><span class="done" id="pDoneBook">還沒試：往上滑去訂一次位</span><h3>訂位系統</h3><p>客人自己選日期、時段和座位，店家手機馬上收到通知，還有後台看今天幾組客人。</p></div>
-          <div class="feat reveal"><span class="done" id="pDoneSpin">還沒試：往上滑去轉陶杯</span><h3>3D 商品</h3><p>把你的商品做成 3D，客人可以自己轉、換顏色。比放照片更讓人想買。</p></div>
+          <div class="feat reveal"><span class="done" id="pDoneSpin">還沒試：往上滑去轉陶杯</span><h3>3D 商品</h3><p>把你的商品做成 3D，客人可以自己轉、換顏色。比放照片更讓人想買，手作杯、文創小物這種實體商品最適合。</p></div>
           <div class="feat reveal"><span class="done" id="pDoneFilm">還沒試：往上滑看影片</span><h3>宣傳影片</h3><p>幫你做一支短片，放在官網首頁，也能直接發 IG 和 Threads。</p></div>
         </div>
       </div>
@@ -954,6 +961,11 @@ footer b { color: var(--text-2); }
     film: ['pDoneFilm', '試過了：你剛剛看完影片'],
     book: ['pDoneBook', '試過了：你剛剛訂了位']
   };
+  if (isMobile) $('#stampcard').addEventListener('click', (e) => {
+    const sc = e.currentTarget;
+    if (!sc.classList.contains('open')) { e.preventDefault(); sc.classList.add('open'); }
+    else if (!e.target.closest('.stamp')) sc.classList.remove('open');
+  });
   function giveStamp(key) {
     if (stamps[key]) return;
     stamps[key] = true;
@@ -965,6 +977,8 @@ footer b { color: var(--text-2); }
     $('#' + id).classList.add('got');
     const n = Object.values(stamps).filter(Boolean).length;
     $('#stampCount').textContent = n + ' / 3';
+    // 手機的集章卡平常收起來，蓋到新章時打開一下讓人看到
+    if (isMobile) { const sc = $('#stampcard'); sc.classList.add('open'); clearTimeout(sc.yrTimer); sc.yrTimer = setTimeout(() => sc.classList.remove('open'), 2600); }
     if (n === 3) setTimeout(() => { $('#couponModal').hidden = false; burst(); }, 900);
     else toast('蓋到一個章了，還差 ' + (3 - n) + ' 個');
   }

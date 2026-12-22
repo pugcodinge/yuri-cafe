@@ -873,6 +873,7 @@ footer b { color: var(--text-2); }
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/meshoptimizer@0.18.1/meshopt_decoder.js"></script>
 <script src="assets/assets.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
@@ -1291,7 +1292,7 @@ footer b { color: var(--text-2); }
     }
 
     // 燈光：產品攝影那種輪廓光
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x2a1e18, 0.35));
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x2a1e18, 0.22));
     const key = new THREE.DirectionalLight(0xfff1e0, 2.2); key.position.set(3, 5, 4);
     const rim = new THREE.DirectionalLight(0x9fdcc8, 2.4); rim.position.set(-4, 2.5, -4);
     const rim2 = new THREE.DirectionalLight(0xffb98a, 1.4); rim2.position.set(4, 1.5, -3);
@@ -1299,52 +1300,101 @@ footer b { color: var(--text-2); }
     scene.add(key, rim, rim2, kiln);
 
     const lin = (hex) => new THREE.Color(hex).convertSRGBToLinear();
+    // 攝影棚的環境光，讓釉面有真的反光
+    let envTex = null;
+    if (THREE.RoomEnvironment) { const pm = new THREE.PMREMGenerator(r); envTex = pm.fromScene(new THREE.RoomEnvironment(), 0.04).texture; pm.dispose(); }
     const CLAY = lin('#8E5E42'), RAW = lin('#D6D1C6');
-    const glazeMat = new THREE.MeshPhysicalMaterial({ color: lin(glazeHex), roughness: 0.18, clearcoat: 0.8, clearcoatRoughness: 0.1, side: THREE.DoubleSide, emissive: new THREE.Color(0xff5a1a), emissiveIntensity: 0 });
-    const saucerMat = glazeMat.clone();
-    // 杯身的釉：從杯口流下來停在下半部（有垂流和積釉），底部露胎，杯口釉薄透出土色，釉面有細細的冰裂紋
+    // 釉的材質：杯身（YR_MODE 0）有垂流、積釉和露胎；杯盤（1）只有圈足露胎；把手（2）全上釉
+    // 共通：拉坯紋凹槽積釉、斑駁的厚薄、吃色的網狀冰裂紋、陶土顆粒和鐵點
     const glazeFx = { uFired: { value: 1 }, uBisque: { value: lin('#B98E6C') } };
-    glazeMat.onBeforeCompile = (sh) => {
+    const glazeShader = (sh) => {
       Object.assign(sh.uniforms, glazeFx);
       sh.vertexShader = 'varying vec3 vYrP; varying vec3 vYrN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vYrP = position; vYrN = normal;');
       sh.fragmentShader = `
         uniform float uFired; uniform vec3 uBisque; varying vec3 vYrP; varying vec3 vYrN;
-        vec2 yrHash(vec2 p){ p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }
-        float yrCrack(vec2 x){
-          vec2 n = floor(x), f = fract(x), mg = vec2(0.0), mr = vec2(0.0); float md = 8.0;
-          for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-            vec2 g = vec2(float(i), float(j)); vec2 r = g + yrHash(n + g) - f; float d = dot(r, r);
+        vec3 yrHash3(vec3 p){ p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(p) * 43758.5453); }
+        float yrNoise(vec3 p){
+          vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          float n000 = yrHash3(i).x, n100 = yrHash3(i + vec3(1,0,0)).x, n010 = yrHash3(i + vec3(0,1,0)).x, n110 = yrHash3(i + vec3(1,1,0)).x;
+          float n001 = yrHash3(i + vec3(0,0,1)).x, n101 = yrHash3(i + vec3(1,0,1)).x, n011 = yrHash3(i + vec3(0,1,1)).x, n111 = yrHash3(i + vec3(1,1,1)).x;
+          return mix(mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y), mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y), f.z);
+        }
+        // 立體的 Voronoi 邊界：裂紋在杯子表面連成一張網，沒有接縫
+        float yrCrack(vec3 x){
+          vec3 n = floor(x), f = fract(x), mg = vec3(0.0), mr = vec3(0.0); float md = 8.0;
+          for (int k = -1; k <= 1; k++) for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+            vec3 g = vec3(float(i), float(j), float(k)); vec3 r = g + yrHash3(n + g) - f; float d = dot(r, r);
             if (d < md) { md = d; mr = r; mg = g; }
           }
           md = 8.0;
-          for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-            vec2 g = mg + vec2(float(i), float(j)); vec2 r = g + yrHash(n + g) - f;
+          for (int k = -1; k <= 1; k++) for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+            vec3 g = mg + vec3(float(i), float(j), float(k)); vec3 r = g + yrHash3(n + g) - f;
             if (dot(mr - r, mr - r) > 0.00001) md = min(md, dot(0.5 * (mr + r), normalize(r - mr)));
           }
           return md;
         }
       ` + sh.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
-          float yrA = atan(vYrP.z, vYrP.x);
-          float yrLine = 0.3 + 0.035 * sin(yrA * 3.0 + 1.3) + 0.02 * sin(yrA * 8.0 + 0.4) - 0.11 * pow(max(0.0, sin(yrA * 5.0 + 2.0)), 10.0);
-          float yrOuter = step(0.0, dot(vYrN.xz, vYrP.xz)) * step(-0.5, vYrN.y);
-          float yrGl = mix(1.0, smoothstep(yrLine - 0.01, yrLine + 0.01, vYrP.y), yrOuter);
-          yrGl *= step(-0.5, vYrN.y);
+          vec3 yrP = vYrP;
+          float yrGl = 1.0, yrPool = 0.0, yrRing = 0.0;
+          #if YR_MODE == 0
+            float yrA = atan(yrP.z, yrP.x);
+            float yrLine = 0.3 + 0.035 * sin(yrA * 3.0 + 1.3) + 0.02 * sin(yrA * 8.0 + 0.4) - 0.11 * pow(max(0.0, sin(yrA * 5.0 + 2.0)), 10.0);
+            float yrOuter = step(0.0, dot(vYrN.xz, yrP.xz)) * step(-0.5, vYrN.y);
+            yrGl = mix(1.0, smoothstep(yrLine - 0.014, yrLine + 0.006, yrP.y), yrOuter) * step(-0.5, vYrN.y);
+            yrPool = smoothstep(0.1, 0.0, yrP.y - yrLine) * yrGl * yrOuter;
+            yrRing = sin(yrP.y * 95.0);
+          #elif YR_MODE == 1
+            yrGl = 1.0 - step(vYrN.y, -0.5) * step(yrP.y, 0.012);
+          #endif
           float yrBare = (1.0 - yrGl) * uFired;
-          float yrPool = smoothstep(0.12, 0.0, vYrP.y - yrLine) * yrGl * yrOuter;
-          diffuseColor.rgb *= 1.0 - 0.28 * yrPool * uFired;
-          diffuseColor.rgb = mix(diffuseColor.rgb, uBisque * 1.2, smoothstep(1.07, 1.11, vYrP.y) * 0.5 * uFired);
-          vec3 yrW = abs(normalize(vYrN) + 0.0001); yrW /= yrW.x + yrW.y + yrW.z;
-          float yrC = yrCrack(vYrP.zy * 7.0) * yrW.x + yrCrack(vYrP.xy * 7.0 + 3.1) * yrW.z + yrCrack(vYrP.xz * 7.0 + 6.2) * yrW.y;
-          diffuseColor.rgb *= 1.0 - (1.0 - smoothstep(0.0, 0.035, yrC)) * 0.16 * yrGl * uFired;
-          diffuseColor.rgb = mix(diffuseColor.rgb, uBisque, yrBare);`)
+          // 釉：斑駁的厚薄、凹槽積釉變深、凸起處釉薄變淺
+          float yrM = yrNoise(yrP * 6.0) * 0.6 + yrNoise(yrP * 15.0) * 0.4;
+          vec3 yrG = pow(diffuseColor.rgb, vec3(1.12)) * (0.9 + 0.2 * yrM);
+          float yrThick = clamp(smoothstep(0.0, 1.0, -yrRing) * 0.18 + yrPool + (1.0 - yrM) * 0.3, 0.0, 1.0);
+          yrG = mix(yrG, pow(yrG, vec3(1.35)) * 0.92, yrThick * uFired);
+          yrG = mix(yrG, yrG * 1.08 + uBisque * 0.03, smoothstep(0.3, 1.0, yrRing) * 0.2 * uFired);
+          #if YR_MODE == 0
+            yrG = mix(yrG, uBisque * 1.05, smoothstep(1.075, 1.105, yrP.y) * 0.45 * uFired);
+          #endif
+          // 冰裂紋：粗的吃一點茶色，細的淡淡的
+          float yrC1 = yrCrack(yrP * 6.5), yrC2 = yrCrack(yrP * 17.0 + 7.0);
+          float yrL1 = 1.0 - smoothstep(0.0, fwidth(yrC1) * 1.2 + 0.006, yrC1), yrL2 = 1.0 - smoothstep(0.0, fwidth(yrC2) * 1.2 + 0.004, yrC2);
+          yrG = mix(yrG, yrG * vec3(0.7, 0.66, 0.58), (yrL1 * 0.32 + yrL2 * 0.06) * uFired);
+          // 露胎：陶土顆粒、鐵點，靠近底部被火燒得深一點
+          vec3 yrClay = uBisque * (0.9 + 0.14 * yrNoise(yrP * 30.0));
+          float yrIron = smoothstep(0.84, 0.9, yrNoise(yrP * 60.0 + 3.0));
+          yrClay *= 1.0 - 0.5 * yrIron;
+          yrClay *= mix(0.82, 1.0, smoothstep(0.0, 0.16, yrP.y));
+          diffuseColor.rgb = mix(mix(diffuseColor.rgb, yrG, uFired), yrClay, yrBare);`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-          roughnessFactor = mix(roughnessFactor, 0.92, yrBare);`)
+          roughnessFactor = mix(roughnessFactor * (0.75 + 0.5 * yrM), 0.92, yrBare);`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          {
+            // 凹凸：陶土粗粗的顆粒、裂紋微微凹下去；最外層的亮光（clearcoat）仍然是光滑的
+            float yrH = yrBare * (yrNoise(yrP * 90.0) * 0.4 + yrNoise(yrP * 35.0) * 0.6) * 0.0014 - (yrL1 * 0.0008 + yrL2 * 0.0004) * uFired;
+            vec3 yrDx = dFdx(-vViewPosition), yrDy = dFdy(-vViewPosition);
+            vec3 yrR1 = cross(yrDy, normal), yrR2 = cross(normal, yrDx);
+            float yrDet = dot(yrDx, yrR1);
+            vec3 yrGrad = sign(yrDet) * (dFdx(yrH) * yrR1 + dFdy(yrH) * yrR2);
+            normal = normalize(abs(yrDet) * normal - yrGrad);
+          }`)
+        .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+          // 環境光只拿來做反光，不要把釉色整片照亮
+          iblIrradiance *= 0.25;
+          radiance *= 1.3;`)
         .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
           #ifdef CLEARCOAT
             material.clearcoat *= 1.0 - yrBare;
           #endif`);
     };
+    const makeGlaze = (mode) => {
+      const m = new THREE.MeshPhysicalMaterial({ color: lin(glazeHex), roughness: 0.18, clearcoat: 0.8, clearcoatRoughness: 0.06, side: THREE.DoubleSide, emissive: new THREE.Color(0xff5a1a), emissiveIntensity: 0, envMap: envTex, envMapIntensity: 1.0 });
+      m.defines = { YR_MODE: mode };
+      m.onBeforeCompile = glazeShader;
+      return m;
+    };
+    const glazeMat = makeGlaze(0), saucerMat = makeGlaze(1), handleMat = makeGlaze(2);
 
     const cup = new THREE.Group();
     scene.add(cup);
@@ -1385,7 +1435,7 @@ footer b { color: var(--text-2); }
     const handle = new THREE.Group();
     handle.position.set(0.85, 0.7, 0);
     const hc = new THREE.CatmullRomCurve3([[0.79, 0.93], [1.0, 0.96], [1.13, 0.83], [1.11, 0.6], [0.95, 0.48], [0.68, 0.44]].map(([x, y]) => new THREE.Vector3(x - 0.85, y - 0.7, 0)));
-    handle.add(new THREE.Mesh(new THREE.TubeGeometry(hc, 64, 0.055, 14, false), saucerMat));
+    handle.add(new THREE.Mesh(new THREE.TubeGeometry(hc, 64, 0.055, 14, false), handleMat));
     body.add(handle);
 
     const tmp = new THREE.Color(), glazeLin = new THREE.Color();
@@ -1437,10 +1487,10 @@ footer b { color: var(--text-2); }
         kiln.intensity = s.fire * 4;
         // 上釉燒好之後才看得到露胎和垂流
         glazeFx.uFired.value = s.fired * clamp01((s.morph - 1.5) * 2);
-        saucerMat.color.copy(glazeMat.color);
-        saucerMat.roughness = glazeMat.roughness;
-        saucerMat.clearcoat = glazeMat.clearcoat;
-        saucerMat.emissiveIntensity = glazeMat.emissiveIntensity;
+        [saucerMat, handleMat].forEach((m) => {
+          m.color.copy(glazeMat.color); m.roughness = glazeMat.roughness;
+          m.clearcoat = glazeMat.clearcoat; m.emissiveIntensity = glazeMat.emissiveIntensity;
+        });
         r.render(scene, cam);
       }
     });

@@ -1747,11 +1747,17 @@ footer b { color: var(--text-2); }
   // 有真的影片檔（Canva AI 生成）就播影片；影片載不到才用上面的程式動畫
   const fv = $('#filmVideo');
   let useVideo = false;
-  fv.addEventListener('loadedmetadata', () => {
+  const useFilmVideo = () => {
+    if (useVideo || !(fv.duration > 0)) return;
     useVideo = true; DURATION = fv.duration;
     fv.hidden = false; fc.hidden = true;
+    // 如果程式動畫已經在播，就接著用影片從同一秒開始播
+    if (playing) { filmT = Math.min(filmT, DURATION - 0.1); fv.currentTime = filmT; fv.muted = true; fv.play().catch(() => {}); }
     updateFilmUI();
-  });
+  };
+  fv.addEventListener('loadedmetadata', useFilmVideo);
+  // 影片可能在這段程式跑之前就載好了（有快取時），那就不會再收到通知，要自己檢查
+  if (fv.readyState >= 1) useFilmVideo();
   function filmLoop(now) {
     if (!playing) return;
     if (useVideo) filmT = Math.min(DURATION, fv.currentTime);

@@ -292,21 +292,29 @@ main, footer { position: relative; z-index: 1; }
 /* ---------- 側邊進度條和章節選單 ---------- */
 .side-nav { position: fixed; z-index: 35; right: calc(10px + env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: row-reverse; align-items: center; gap: 10px; }
 .side-rail { border: 0; background: none; padding: 12px 10px; cursor: pointer; }
-.side-track { position: relative; display: block; width: 14px; height: min(46vh, 380px); border-radius: 999px; background: rgba(255, 255, 255, .2); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); transition: background .3s; }
+.side-rail { position: relative; }
+.side-track { position: relative; display: block; width: 22px; height: min(50vh, 420px); border-radius: 999px; background: rgba(255, 255, 255, .2); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); transition: background .3s; }
 .side-rail:hover .side-track, .side-rail[aria-expanded="true"] .side-track { background: rgba(255, 255, 255, .3); }
-.side-track i { position: absolute; left: 0; top: 0; width: 100%; height: 0; min-height: 14px; border-radius: 999px; background: rgba(255, 255, 255, .85); }
-/* 每一段的位置：長條裡的小圓點；現在這段是一顆跟長條一樣寬的大圓點 */
-.side-dot { position: absolute; left: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 255, 255, .75); transition: transform .3s, background .3s, box-shadow .3s; }
-.side-dot.passed { background: rgba(20, 60, 160, .55); }
-.side-dot.now { transform: scale(2.33); background: #fff; box-shadow: 0 2px 10px rgba(4, 12, 38, .35), 0 0 0 1.5px rgba(20, 60, 160, .35); }
+.side-track i { position: absolute; left: 0; top: 0; width: 100%; height: 0; min-height: 22px; border-radius: 999px; background: rgba(255, 255, 255, .85); }
+/* 每一段一個小圖示：還沒到是白色、看過是深藍，現在這段放大跳一下 */
+.side-dot { position: absolute; left: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; color: rgba(255, 255, 255, .85); transition: transform .35s cubic-bezier(.3, 1.8, .5, 1), color .3s, filter .3s; }
+.side-dot svg { display: block; width: 100%; height: 100%; }
+.side-dot.passed { color: rgba(20, 60, 160, .7); }
+.side-dot.now { transform: scale(1.75); color: #fff; filter: drop-shadow(0 2px 4px rgba(4, 12, 38, .55)); }
+.side-tip { position: absolute; right: calc(100% + 2px); padding: 5px 11px; border-radius: 999px; background: rgba(255, 255, 255, .92); color: #13204a; font-size: 12px; font-weight: 700; white-space: nowrap; transform: translate(6px, -50%); opacity: 0; pointer-events: none; transition: opacity .3s, transform .3s; text-shadow: none; }
+.side-tip b { font-family: var(--font-num); font-size: 10px; letter-spacing: .1em; color: #6b7aa6; margin-right: 6px; }
+.side-tip.show { opacity: 1; transform: translate(0, -50%); }
+.side-rail[aria-expanded="true"] .side-tip { opacity: 0; }
+.side-menu a .ico { width: 15px; height: 15px; flex: none; opacity: .9; }
+.side-menu a .ico svg { display: block; width: 100%; height: 100%; }
 .side-menu { display: grid; gap: 2px; padding: 10px; border-radius: 20px; min-width: 150px; }
 .side-menu a { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; color: var(--text); text-decoration: none; font-size: 14px; transition: background .2s; }
-.side-menu a b { font-family: var(--font-num); font-size: 11px; letter-spacing: .12em; color: var(--text-3); }
+.side-menu a b { font-family: var(--font-num); font-size: 11px; letter-spacing: .12em; color: var(--text-3); order: 3; margin-left: auto; padding-left: 12px; }
 .side-menu a:hover { background: rgba(255, 255, 255, .12); }
 .side-menu a.now { background: rgba(255, 255, 255, .22); font-weight: 700; }
 @media (max-width: 640px) {
   .side-nav { right: calc(2px + env(safe-area-inset-right, 0px)); }
-  .side-track { height: 38vh; width: 12px; }
+  .side-track { height: 42vh; width: 20px; }
 }
 .book-pill {
   position: fixed; z-index: 35; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px));
@@ -2405,7 +2413,33 @@ footer b { color: var(--text-2); }
     const ids = ['top', 'story', 'store', 'menu', 'glaze', 'film', 'booking', 'for-shops'];
     const secs = ids.map((id) => document.getElementById(id));
     const track = $('.side-track'), fill = $('#sideFill'), rail = $('#sideRail');
-    const dots = secs.map(() => { const d = document.createElement('span'); d.className = 'side-dot'; track.appendChild(d); return d; });
+    // 每一段的小圖示：首頁、陶瓶、店面、咖啡杯、釉滴、播放、月曆、星星
+    const S = (d, fill) => '<svg viewBox="0 0 24 24" fill="' + (fill ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>';
+    const ICONS = [
+      S('M3 11l9-7 9 7v9H15v-6H9v6H3z', true),
+      S('M8.5 3h7M10 3v2.5C6.5 7.5 5 10 5 13.5 5 17.5 8 21 12 21s7-3.5 7-7.5c0-3.5-1.5-6-5-8V3M7.5 21h9M7 12h10'),
+      S('M4 11v9h16v-9M3 8l2-4h14l2 4c0 1.7-1.3 3-3 3s-3-1.3-3-3c0 1.7-1.3 3-3 3s-3-1.3-3-3c0 1.7-1.3 3-3 3S3 9.7 3 8z'),
+      S('M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M12 3v3'),
+      S('M12 3c4 5 6.5 8 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 11 8 8 12 3z', true),
+      S('M7 4l13 8-13 8z', true),
+      S('M4 6h16v14H4zM4 11h16M8 3v5M16 3v5'),
+      S('M12 3l2.6 6 6.4.6-4.9 4.3 1.5 6.1L12 17l-5.6 3 1.5-6.1L3 9.6 9.4 9z', true)
+    ];
+    const NAMES = ['首頁', '從土到杯', '店面', '菜單', '選釉色', '影片', '訂位', '給店家'];
+    const dots = secs.map((_, i) => { const d = document.createElement('span'); d.className = 'side-dot'; d.innerHTML = ICONS[i]; track.appendChild(d); return d; });
+    $$('#sideMenu a').forEach((a, i) => { const ic = document.createElement('span'); ic.className = 'ico'; ic.innerHTML = ICONS[i]; a.prepend(ic); });
+    // 進到新的一段時，圖示旁邊冒出段落名稱，一下子就淡掉
+    const tip = document.createElement('span');
+    tip.className = 'side-tip';
+    rail.appendChild(tip);
+    let lastCur = -1, tipTimer = 0;
+    function showTip(i) {
+      tip.innerHTML = '<b>0' + (i + 1) + '</b>' + NAMES[i];
+      tip.style.top = (track.offsetTop + dots[i].offsetTop + 6) + 'px';
+      tip.classList.add('show');
+      clearTimeout(tipTimer);
+      tipTimer = setTimeout(() => tip.classList.remove('show'), 1600);
+    }
     let tops = [];
     const maxScroll = () => Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
     function update() {
@@ -2415,11 +2449,12 @@ footer b { color: var(--text-2); }
       tops.forEach((t, i) => { if (t <= y + window.innerHeight * 0.4) cur = i; });
       dots.forEach((d, i) => { d.classList.toggle('passed', i <= cur); d.classList.toggle('now', i === cur); });
       $$('#sideMenu a').forEach((a, i) => a.classList.toggle('now', i === cur));
+      if (cur !== lastCur) { if (lastCur >= 0) showTip(cur); lastCur = cur; }
     }
     function measure() {
       tops = secs.map((s) => s.getBoundingClientRect().top + window.scrollY);
-      // 圓點留在膠囊的兩個圓頭之內
-      dots.forEach((d, i) => { d.style.top = 'calc(7px + (100% - 14px) * ' + clamp01(tops[i] / maxScroll()).toFixed(4) + ')'; });
+      // 圖示留在膠囊的兩個圓頭之內
+      dots.forEach((d, i) => { d.style.top = 'calc(11px + (100% - 22px) * ' + clamp01(tops[i] / maxScroll()).toFixed(4) + ')'; });
       update();
     }
     const setOpen = (open) => {

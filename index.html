@@ -289,6 +289,24 @@ main, footer { position: relative; z-index: 1; }
 .ticket .sum-row span:first-child { color: rgba(244,239,232,.6); }
 .ticket .note { font-size: 13px; color: rgba(244,239,232,.7); }
 .ticket .text-btn { justify-self: start; background: var(--text); color: var(--bg); }
+/* ---------- 側邊進度條和章節選單 ---------- */
+.side-nav { position: fixed; z-index: 35; right: calc(10px + env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: row-reverse; align-items: center; gap: 10px; }
+.side-rail { border: 0; background: none; padding: 12px 10px; cursor: pointer; }
+.side-track { position: relative; display: block; width: 3px; height: min(46vh, 380px); border-radius: 3px; background: rgba(255, 255, 255, .22); transition: background .3s; }
+.side-rail:hover .side-track, .side-rail[aria-expanded="true"] .side-track { background: rgba(255, 255, 255, .36); }
+.side-track i { position: absolute; left: 0; top: 0; width: 100%; height: 0; border-radius: 3px; background: #fff; }
+.side-dot { position: absolute; left: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: rgba(255, 255, 255, .45); transition: transform .3s, background .3s, box-shadow .3s; }
+.side-dot.passed { background: #fff; }
+.side-dot.now { transform: scale(1.5); background: #fff; box-shadow: 0 0 0 4px rgba(255, 255, 255, .2); }
+.side-menu { display: grid; gap: 2px; padding: 10px; border-radius: 20px; min-width: 150px; }
+.side-menu a { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; color: var(--text); text-decoration: none; font-size: 14px; transition: background .2s; }
+.side-menu a b { font-family: var(--font-num); font-size: 11px; letter-spacing: .12em; color: var(--text-3); }
+.side-menu a:hover { background: rgba(255, 255, 255, .12); }
+.side-menu a.now { background: rgba(255, 255, 255, .22); font-weight: 700; }
+@media (max-width: 640px) {
+  .side-nav { right: calc(2px + env(safe-area-inset-right, 0px)); }
+  .side-track { height: 38vh; }
+}
 .book-pill {
   position: fixed; z-index: 35; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px));
   transform: translate(-50%, 30px); opacity: 0; pointer-events: none; transition: opacity .35s, transform .35s;
@@ -481,6 +499,21 @@ footer b { color: var(--text-2); }
     <a class="nav-cta" href="#booking">訂位</a>
   </div>
 </header>
+
+<!-- 側邊進度條：看得到現在在哪一段，點一下展開章節選單 -->
+<aside class="side-nav" id="sideNav" aria-label="章節導覽">
+  <button class="side-rail" id="sideRail" type="button" aria-expanded="false" aria-controls="sideMenu" aria-label="打開章節選單"><span class="side-track"><i id="sideFill"></i></span></button>
+  <div class="side-menu" id="sideMenu" data-lg hidden>
+    <a href="#top"><b>01</b>首頁</a>
+    <a href="#story"><b>02</b>從土到杯</a>
+    <a href="#store"><b>03</b>店面</a>
+    <a href="#menu"><b>04</b>菜單</a>
+    <a href="#glaze"><b>05</b>選釉色</a>
+    <a href="#film"><b>06</b>影片</a>
+    <a href="#booking"><b>07</b>訂位</a>
+    <a href="#for-shops"><b>08</b>給店家</a>
+  </div>
+</aside>
 
 <main>
   <!-- 1 首頁 -->
@@ -2365,6 +2398,47 @@ footer b { color: var(--text-2); }
     top: '.nav-logo', story: 'a[href="#story"]', store: 'a[href="#store"]', menu: 'a[href="#menu"]',
     glaze: 'a[href="#glaze"]', film: 'a[href="#film"]', booking: '.nav-cta', 'for-shops': 'a[href="#for-shops"]'
   };
+  /* ---------- 側邊進度條：白色是看過的長度，圓點是每一段的開頭 ---------- */
+  let sideGlass = null;
+  function setupSideNav() {
+    const ids = ['top', 'story', 'store', 'menu', 'glaze', 'film', 'booking', 'for-shops'];
+    const secs = ids.map((id) => document.getElementById(id));
+    const track = $('.side-track'), fill = $('#sideFill'), rail = $('#sideRail');
+    const dots = secs.map(() => { const d = document.createElement('span'); d.className = 'side-dot'; track.appendChild(d); return d; });
+    let tops = [];
+    const maxScroll = () => Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    function update() {
+      const y = window.scrollY;
+      fill.style.height = (clamp01(y / maxScroll()) * 100) + '%';
+      let cur = 0;
+      tops.forEach((t, i) => { if (t <= y + window.innerHeight * 0.4) cur = i; });
+      dots.forEach((d, i) => { d.classList.toggle('passed', i <= cur); d.classList.toggle('now', i === cur); });
+      $$('#sideMenu a').forEach((a, i) => a.classList.toggle('now', i === cur));
+    }
+    function measure() {
+      tops = secs.map((s) => s.getBoundingClientRect().top + window.scrollY);
+      dots.forEach((d, i) => { d.style.top = (clamp01(tops[i] / maxScroll()) * 100) + '%'; });
+      update();
+    }
+    const setOpen = (open) => {
+      const m = $('#sideMenu');
+      m.hidden = !open;
+      rail.setAttribute('aria-expanded', String(open));
+      rail.setAttribute('aria-label', open ? '收起章節選單' : '打開章節選單');
+      if (open && sideGlass) { sideGlass.updateSizeFromDOM(); frames(2).then(() => { if (sideGlass.render) sideGlass.render(); }); }
+    };
+    rail.addEventListener('click', () => setOpen($('#sideMenu').hidden));
+    document.addEventListener('click', (e) => {
+      if ($('#sideMenu').hidden) return;
+      if (e.target.closest('#sideMenu a') || !e.target.closest('#sideNav')) setOpen(false);
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', measure);
+    if (hasGsap) ScrollTrigger.addEventListener('refresh', measure);
+    measure();
+  }
+
   function setupNavIndicator() {
     const nav = $('#navInner');
     const ind = $('#navGlass');
@@ -2477,7 +2551,7 @@ footer b { color: var(--text-2); }
         },
         ignoreElements: (e) => {
           if (!e || !e.hasAttribute) return false;
-          if (['preloader', 'stage3d', 'confetti', 'toast', 'couponModal', 'filmVideo'].includes(e.id)) return true;
+          if (['preloader', 'stage3d', 'confetti', 'toast', 'couponModal', 'filmVideo', 'sideNav'].includes(e.id)) return true;
           if (e.hasAttribute('data-lg') || e.hasAttribute('data-lg-btn')) return true;
           return opts.ignoreElements ? opts.ignoreElements(e) : false;
         }
@@ -2495,6 +2569,7 @@ footer b { color: var(--text-2); }
       mountGlass($('#bookPill'), { type: 'pill' });
       mountGlass($('#glazeDock'), { type: 'pill' });
       glassPanel = mountGlass($('#stylePanel'), { type: 'rounded', borderRadius: 26 });
+      sideGlass = mountGlass($('#sideMenu'), { type: 'rounded', borderRadius: 20 });
       $$('[data-lg-btn]').forEach((el) => mountButton(el));
       const t0 = performance.now();
       const check = () => {
@@ -2544,6 +2619,7 @@ footer b { color: var(--text-2); }
     setPl(100, '出窯');
     console.log('[yourihi] liquid-glass: ' + (liquid ? 'on' : 'fallback'));
     setupNavIndicator();
+    setupSideNav();
     if (!hasGsap) { $('#preloader').hidden = true; return; }
     setupReveals();
     ScrollTrigger.refresh();

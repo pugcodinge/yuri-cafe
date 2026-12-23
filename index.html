@@ -296,13 +296,13 @@ main, footer { position: relative; z-index: 1; }
 .side-track { position: relative; display: block; width: 22px; height: min(50vh, 420px); border-radius: 999px; background: rgba(255, 255, 255, .2); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); transition: background .3s; }
 .side-rail:hover .side-track, .side-rail[aria-expanded="true"] .side-track { background: rgba(255, 255, 255, .3); }
 .side-track i { position: absolute; left: 0; top: 0; width: 100%; height: 0; min-height: 22px; border-radius: 999px; background: rgba(255, 255, 255, .85); }
-/* 每一段一個小圖示：還沒到是白色、看過是深藍，現在這段放大跳一下 */
+/* 每一段一個小圖示：還沒到是白色、看過是深青瓷，現在這段是柿釉橘、放大跳一下（品牌色） */
 .side-dot { position: absolute; left: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; color: rgba(255, 255, 255, .85); transition: transform .35s cubic-bezier(.3, 1.8, .5, 1), color .3s, filter .3s; }
 .side-dot svg { display: block; width: 100%; height: 100%; }
-.side-dot.passed { color: rgba(20, 60, 160, .7); }
-.side-dot.now { transform: scale(1.75); color: #fff; filter: drop-shadow(0 2px 4px rgba(4, 12, 38, .55)); }
-.side-tip { position: absolute; right: calc(100% + 2px); padding: 5px 11px; border-radius: 999px; background: rgba(255, 255, 255, .92); color: #13204a; font-size: 12px; font-weight: 700; white-space: nowrap; transform: translate(6px, -50%); opacity: 0; pointer-events: none; transition: opacity .3s, transform .3s; text-shadow: none; }
-.side-tip b { font-family: var(--font-num); font-size: 10px; letter-spacing: .1em; color: #6b7aa6; margin-right: 6px; }
+.side-dot.passed { color: var(--celadon-deep); }
+.side-dot.now { transform: scale(1.75); color: var(--persimmon); filter: drop-shadow(0 0 3px rgba(255, 255, 255, .9)) drop-shadow(0 2px 4px rgba(4, 12, 38, .4)); }
+.side-tip { position: absolute; right: calc(100% + 2px); padding: 5px 11px; border-radius: 999px; background: rgba(255, 255, 255, .92); color: var(--celadon-deep); font-size: 12px; font-weight: 700; white-space: nowrap; transform: translate(6px, -50%); opacity: 0; pointer-events: none; transition: opacity .3s, transform .3s; text-shadow: none; }
+.side-tip b { font-family: var(--font-num); font-size: 10px; letter-spacing: .1em; color: var(--persimmon); margin-right: 6px; }
 .side-tip.show { opacity: 1; transform: translate(0, -50%); }
 .side-rail[aria-expanded="true"] .side-tip { opacity: 0; }
 .side-menu a .ico { width: 15px; height: 15px; flex: none; opacity: .9; }
@@ -315,12 +315,6 @@ main, footer { position: relative; z-index: 1; }
 @media (max-width: 640px) {
   .side-nav { right: calc(2px + env(safe-area-inset-right, 0px)); }
   .side-track { height: 42vh; width: 20px; }
-  /* 手機：進度條和圖示用品牌色（青瓷綠、深青瓷、柿釉橘） */
-  .side-track i { background: rgba(207, 230, 220, .95); }
-  .side-dot.passed { color: var(--celadon-deep); }
-  .side-dot.now { color: var(--persimmon); filter: drop-shadow(0 0 3px rgba(255, 255, 255, .9)) drop-shadow(0 2px 4px rgba(4, 12, 38, .4)); }
-  .side-tip { color: var(--celadon-deep); }
-  .side-tip b { color: var(--persimmon); }
 }
 .book-pill {
   position: fixed; z-index: 35; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px));

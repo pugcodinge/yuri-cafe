@@ -315,6 +315,12 @@ main, footer { position: relative; z-index: 1; }
 @media (max-width: 640px) {
   .side-nav { right: calc(2px + env(safe-area-inset-right, 0px)); }
   .side-track { height: 42vh; width: 20px; }
+  /* 手機：進度條和圖示用品牌色（青瓷綠、深青瓷、柿釉橘） */
+  .side-track i { background: rgba(207, 230, 220, .95); }
+  .side-dot.passed { color: var(--celadon-deep); }
+  .side-dot.now { color: var(--persimmon); filter: drop-shadow(0 0 3px rgba(255, 255, 255, .9)) drop-shadow(0 2px 4px rgba(4, 12, 38, .4)); }
+  .side-tip { color: var(--celadon-deep); }
+  .side-tip b { color: var(--persimmon); }
 }
 .book-pill {
   position: fixed; z-index: 35; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px));
